@@ -7,6 +7,11 @@ import threading
 import time
 from pathlib import Path
 
+# Windows 终端 UTF-8 输出支持
+if sys.platform == "win32":
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
+    sys.stderr.reconfigure(encoding='utf-8', errors='replace')
+
 PROJECT_ROOT = Path(__file__).parent
 sys.path.insert(0, str(PROJECT_ROOT))
 

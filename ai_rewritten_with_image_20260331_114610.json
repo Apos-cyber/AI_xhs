@@ -1,0 +1,13 @@
+{
+  "count": 3,
+  "results": [
+    {
+      "index": 1,
+      "category": "美妆",
+      "title": "标题",
+      "content": "文案内容",
+      "image_path": "crawl_data/images_cache\\a7388ed9ae774802f3693a8208bfbd7f.jpg",
+      "image_desc": "<think>\nThe user asks: \"请描述这张图片的主要内容，用简洁的中文描述。这是一个美妆类别的图片。描述要求：- 描述图片中的主要食物/物品/场景 - 如果是美食，说明是什么菜式、什么食材 - 50字以内\"\n\nSo they want a description of the image (which we haven't been provided). Actually we don't have the image. This is a mismatch: The user is asking for a description, but no image is provided. We need to respond that we cannot see the image, so we can't describe it. Or ask for the image? Or respond that we need the image.\n\nWe must follow policy: This is a request for describing an image. We cannot guess or hallucinate. We must either ask for the image or say we cannot see it. There's no policy about refusing. So we can politely ask the user to provide the image or more details.\n\nThus the best answer: \"抱歉，我无法看到图片，请您提供图片或更详细\n</think>"
+    }
+  ]
+}

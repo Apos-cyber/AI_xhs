@@ -1,13 +1,16 @@
 import pytest
 import tempfile
 import os
+import uuid
 from datetime import datetime
 from bot.models import Status, Task
 from bot.db import TaskDB
 
+def _make_db_path():
+    return os.path.join(tempfile.gettempdir(), f"test_{os.getpid()}_{uuid.uuid4().hex[:8]}.db")
+
 def test_db_add_task():
-    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-        db_path = f.name
+    db_path = _make_db_path()
     try:
         db = TaskDB(db_path)
         task_id = db.add("美食探店")
@@ -17,11 +20,16 @@ def test_db_add_task():
         assert task.topic == "美食探店"
         assert task.status == Status.NEW
     finally:
-        os.unlink(db_path)
+        import gc
+        gc.collect()  # 强制回收 SQLite 连接
+        try:
+            if os.path.exists(db_path):
+                os.unlink(db_path)
+        except PermissionError:
+            pass  # Windows 上 SQLite 连接池可能残留文件锁，忽略 cleanup 错误
 
 def test_db_update_status():
-    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-        db_path = f.name
+    db_path = _make_db_path()
     try:
         db = TaskDB(db_path)
         task_id = db.add("测试话题")
@@ -29,11 +37,16 @@ def test_db_update_status():
         task = db.get(task_id)
         assert task.status == Status.CRAWLING
     finally:
-        os.unlink(db_path)
+        import gc
+        gc.collect()
+        try:
+            if os.path.exists(db_path):
+                os.unlink(db_path)
+        except PermissionError:
+            pass
 
 def test_db_save_draft():
-    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-        db_path = f.name
+    db_path = _make_db_path()
     try:
         db = TaskDB(db_path)
         task_id = db.add("测试话题")
@@ -50,11 +63,16 @@ def test_db_save_draft():
         assert task.images == ["/tmp/img1.jpg", "/tmp/img2.jpg"]
         assert task.source_refs == ["参考1", "参考2"]
     finally:
-        os.unlink(db_path)
+        import gc
+        gc.collect()
+        try:
+            if os.path.exists(db_path):
+                os.unlink(db_path)
+        except PermissionError:
+            pass
 
 def test_db_list_by_status():
-    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-        db_path = f.name
+    db_path = _make_db_path()
     try:
         db = TaskDB(db_path)
         id1 = db.add("话题1")
@@ -68,11 +86,16 @@ def test_db_list_by_status():
         crawling_tasks = db.list_by_status(Status.CRAWLING)
         assert len(crawling_tasks) == 1
     finally:
-        os.unlink(db_path)
+        import gc
+        gc.collect()
+        try:
+            if os.path.exists(db_path):
+                os.unlink(db_path)
+        except PermissionError:
+            pass
 
 def test_db_get_pending():
-    with tempfile.NamedTemporaryFile(suffix=".db", delete=False) as f:
-        db_path = f.name
+    db_path = _make_db_path()
     try:
         db = TaskDB(db_path)
         id1 = db.add("话题1")
@@ -88,4 +111,10 @@ def test_db_get_pending():
         assert id2 in pending_ids
         assert id3 not in pending_ids
     finally:
-        os.unlink(db_path)
+        import gc
+        gc.collect()
+        try:
+            if os.path.exists(db_path):
+                os.unlink(db_path)
+        except PermissionError:
+            pass

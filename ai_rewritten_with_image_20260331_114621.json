@@ -1,0 +1,13 @@
+{
+  "count": 3,
+  "results": [
+    {
+      "index": 2,
+      "category": "美妆",
+      "title": "标题",
+      "content": "文案内容",
+      "image_path": "crawl_data/images_cache\\eb51fcd3d917c38c59c90b9edbb3ccf6.jpg",
+      "image_desc": "<think>\nThe user says: \"请描述这张图片的主要内容，用简洁的中文描述。这是一个美妆类别的图片。描述要求：- 描述图片中的主要食物/物品/场景 - 如果是美食，说明是什么菜式、什么食材 - 50字以内\"\n\nUser wants a description of an image. However, no image was provided. The user says \"请描述这张图片的主要内容，用简洁的中文描述。\" and they have added that it is a beauty category image. So presumably they have an image that we cannot see. But we must respond that we need the image or cannot see it. According to policy, we cannot assume the image content if not provided. We can ask for the image, or we can ask for clarification.\n\nWe need to obey the request: provide a concise Chinese description of the image. But we cannot because no image is provided. So the appropriate answer is: \"抱歉，我看不到图片，请您提供图片或描述内容。\"\n\nWe should follow the instruction:\n</think>"
+    }
+  ]
+}

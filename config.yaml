@@ -1,0 +1,79 @@
+xhs:
+  # Cookie 认证
+  # 创作者 Cookie（用于发布、创作中心）
+  creator_cookie: "abRequestId=82e947f2-e5c2-5f25-bf4f-5fe9ef77b51a; ets=1774870121947; a1=19d3e80ce2bmhg1qvq00rauzkid0j6cehw7zoxl7o50000253075; webId=38df2803fefc3a421e198d7881e4750d; gid=yjfqdY8ff0xfyjfqdY8SdEC1JD6xkyAhA88FWWl07uT3fu288VKSdl888J2q8W288KW042Di; x-user-id-creator.xiaohongshu.com=6667b6a30000000003031d01; customerClientId=276225789551675; customer-sso-sid=68c517623349543615348740uquknt3l9d811zwh; access-token-creator.xiaohongshu.com=customer.creator.AT-68c517623349543615348741xtmwhib2ofjuzgvs; galaxy_creator_session_id=72RxkDPMisjalYm8NDRqRm4GdCeChWwavMXd; galaxy.creator.beaker.session.id=1774949381909015443208; acw_tc=0ad58bd717749651633533049e1a2312b923ce50e71d524d0b057321edbdc3; webBuild=6.3.0; xsecappid=xhs-pc-web; loadts=1774965605617; unread={%22ub%22:%226415cb8c000000002702b059%22%2C%22ue%22:%2264aa03a0000000002f0266ea%22%2C%22uc%22:13}; websectiga=a9bdcaed0af874f3a1431e94fbea410e8f738542fbb02df1e8e30c29ef3d91ac; sec_poison_id=e23e9b7a-676b-4820-9968-fc60b05ebaff; web_session=040069b713f5eb5d4d57b69dfe3b4b68d374fe; id_token=VjEAAFuPDIfcM+8jUWxVij2sYLP1KHKggP3BNb3G5fn16XoHp87PzNYANtRSyVaqS1cuFOSRIgXzf2xv7yuCI4AZmjk3L/jYCdDyV6LBI4yEQz5dH2Ocqgzb/9W/3aNyw7DaJup/"
+
+  # 用户 Cookie（用于搜索、浏览、点赞、评论）
+  web_cookie: "abRequestId=82e947f2-e5c2-5f25-bf4f-5fe9ef77b51a; ets=1774870121947; a1=19d3e80ce2bmhg1qvq00rauzkid0j6cehw7zoxl7o50000253075; webId=38df2803fefc3a421e198d7881e4750d; gid=yjfqdY8ff0xfyjfqdY8SdEC1JD6xkyAhA88FWWl07uT3fu288VKSdl888J2q8W288KW042Di; x-user-id-creator.xiaohongshu.com=6667b6a30000000003031d01; customerClientId=276225789551675; customer-sso-sid=68c517623349543615348740uquknt3l9d811zwh; access-token-creator.xiaohongshu.com=customer.creator.AT-68c517623349543615348741xtmwhib2ofjuzgvs; galaxy_creator_session_id=72RxkDPMisjalYm8NDRqRm4GdCeChWwavMXd; galaxy.creator.beaker.session.id=1774949381909015443208; acw_tc=0ad58bd717749651633533049e1a2312b923ce50e71d524d0b057321edbdc3; webBuild=6.3.0; xsecappid=xhs-pc-web; loadts=1774965605617; unread={%22ub%22:%226415cb8c000000002702b059%22%2C%22ue%22:%2264aa03a0000000002f0266ea%22%2C%22uc%22:13}; websectiga=a9bdcaed0af874f3a1431e94fbea410e8f738542fbb02df1e8e30c29ef3d91ac; sec_poison_id=e23e9b7a-676b-4820-9968-fc60b05ebaff; web_session=040069b713f5eb5d4d57b69dfe3b4b68d374fe; id_token=VjEAAFuPDIfcM+8jUWxVij2sYLP1KHKggP3BNb3G5fn16XoHp87PzNYANtRSyVaqS1cuFOSRIgXzf2xv7yuCI4AZmjk3L/jYCdDyV6LBI4yEQz5dH2Ocqgzb/9W/3aNyw7DaJup/"
+
+  # 用户 Cookie（用于搜索、浏览、点赞、评论）
+  web_cookie: "abRequestId=82e947f2-e5c2-5f25-bf4f-5fe9ef77b51a; ets=1774870121947; webBuild=6.2.3; a1=19d3e80ce2bmhg1qvq00rauzkid0j6cehw7zoxl7o50000253075; webId=38df2803fefc3a421e198d7881e4750d; gid=yjfqdY8ff0xfyjfqdY8SdEC1JD6xkyAhA88FWWl07uT3fu288VKSdl888J2q8W288KW042Di; web_session=040069b713f5eb5d4d571316ff3b4b8b4bd6ce; id_token=VjEAAMj2/9UvVqpDrK/fBxKi3U9PyutS2NjwT5ave0Hz0L5DRKabusQzvvieIsezLUSsVcJOqZbIXiZamvEGkZ7Qn9IdzI3z75bxLmM5OETm7l8IXwnWe3SxmfxBK19xeWVCFgTc; acw_tc=0a4adf7817748774040654162e73b26611cbeda4d264c941ea95fd9605c519; customer-sso-sid=68c517623041293812531205t7xmxngesse4zpvt; x-user-id-creator.xiaohongshu.com=6667b6a30000000003031d01; customerClientId=276225789551675; access-token-creator.xiaohongshu.com=customer.creator.AT-68c5176230412938125148197vexzcacfdusmr9y; galaxy_creator_session_id=pelStnaJNHUnTdtLPpqeRjPZ7gjhFnuPYB2J; galaxy.creator.beaker.session.id=1774877611439071604225; xsecappid=xhs-pc-web; websectiga=59d3ef1e60c4aa37a7df3c23467bd46d7f1da0b1918cf335ee7f2e9e52ac04cf; sec_poison_id=79e110fd-0e25-49ca-9845-048117e22019; unread={%22ub%22:%2269c683110000000021004b2a%22%2C%22ue%22:%2269c5ef03000000002102c2be%22%2C%22uc%22:67};"
+
+  # # 默认使用创作者 Cookie
+  # cookie: "ets=1774865488310; xsecappid=ugc; a1=19d3e3a1a27nj4e08fq0j8mljq3j062jj3yo7vf9750000345593; webId=484d1d1c1d3f976c86be8a91d834d1c2; gid=yjfqdq0JSSViyjfqdq0y0qhiJWIV4d8YiA8VvjWY61VAql28V8KJVW888q422jq8D02JYWJy; customer-sso-sid=68c517622989664010665991dmoizhefsqxd2xga; x-user-id-creator.xiaohongshu.com=6667b6a30000000003031d01; customerClientId=970497226630589; access-token-creator.xiaohongshu.com=customer.creator.AT-68c5176229896640106823709gjzdffxqptzggxt; galaxy_creator_session_id=GOpV3g9PrK159Oq9YvsqNCoWnve25RbuPnPs; galaxy.creator.beaker.session.id=1774865590861023652566; loadts=1774865590597; websectiga=2a3d3ea002e7d92b5c9743590ebd24010cf3710ff3af8029153751e41a6af4a3; sec_poison_id=9d864aa6-080c-45b0-a0d8-cc8195c377a1"
+
+  # 用户代理
+  user_agent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36 Edg/146.0.0.0"
+
+  # 每日发布限制
+  daily_limit:
+    publish: 3
+    like: 20
+    comment: 10
+
+  # 发布时间安排（24小时制）
+  publish_schedule:
+    - "09:00"
+    - "12:00"
+    - "20:00"
+
+ai:
+  # API 配置（支持 OpenAI 兼容格式）
+  api_key: "sk-cp-T4tTDdRkiRHg4A_qlSmV_fqH_3hzNjFhcMZo5FvkbxiKTsCLB3-vAMyAMK7Y9G-k5FpU0d1-P3-bGs9k_Y6bYfzCZqTtD88CVV6HBchUTyyDJvUwZQzYLck"
+  base_url: "https://api.minimax.chat/v1"
+  model: "minimax-m2.7-highspeed"
+
+content:
+  # 素材目录
+  text_dir: "素材/文字"
+  image_dir: "素材/图片"
+  video_dir: "素材/视频"
+
+  # 内容优化配置
+  title_max_length: 30
+  content_max_length: 1000
+
+human_behavior:
+  # 随机延迟范围（秒）
+  delay:
+    min: 1
+    max: 5
+
+  # 鼠标移动速度
+  mouse_speed:
+    min: 200
+    max: 800
+
+  # 滚动配置
+  scroll:
+    min_px: 300
+    max_px: 800
+    min_wait: 0.5
+    max_wait: 2
+
+  # 操作间隔
+  action_interval:
+    min: 3
+    max: 10
+
+browser:
+  # Playwright 配置
+  headless: false
+  slow_mo: 50
+  viewport:
+    width: 1280
+    height: 720
+
+logging:
+  level: "INFO"
+  file: "xhs_bot.log"
