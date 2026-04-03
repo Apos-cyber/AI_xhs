@@ -77,10 +77,11 @@ def test_approved_transitions_to_published(mock_deps):
     assert result.status == Status.PUBLISHED
     mock_deps["publisher"].publish_to_draft.assert_called_once()
 
-def test_new_task_on_crawl_error_transitions_to_failed(mock_deps):
+def test_crawling_on_crawl_error_transitions_to_failed(mock_deps):
+    """CRAWLING 状态下爬取失败 -> FAILED"""
     sm = StateMachine(**mock_deps)
     task = Task(
-        id=1, topic="美食", status=Status.NEW,
+        id=1, topic="美食", status=Status.CRAWLING,
         created_at=datetime.now(), updated_at=datetime.now(),
         reference_notes=[]
     )
