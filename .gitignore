@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.log
+*.db
+xhs_storage_state.json
+chrome_data/
+data/images/
+data/reference/
+!.gitkeep
