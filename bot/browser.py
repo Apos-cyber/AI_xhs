@@ -71,6 +71,11 @@ class BrowserManager:
             else:
                 raise RuntimeError("登录失败，请重试")
 
+    def get_page(self):
+        """获取 Playwright Page 实例，供 Crawler 使用"""
+        browser = self.get_browser()
+        return browser.page
+
     def close(self):
         """关闭浏览器"""
         if self._xhs_browser is not None:

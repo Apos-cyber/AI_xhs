@@ -44,15 +44,9 @@ def run_worker():
         config = yaml.safe_load(f)
 
     db = TaskDB()
-    sm = StateMachine(
-        crawler=Crawler(config),
-        generator=Generator(config),
-        image_handler=ImageHandler(config),
-        publisher=Publisher(config)
-    )
-
     browser_mgr = BrowserManager()
 
+    # 先初始化浏览器（确保登录态可用）
     logger.info("Worker 启动，检查登录状态...")
     try:
         browser_mgr.get_browser(config)
@@ -61,6 +55,14 @@ def run_worker():
         logger.error(f"浏览器初始化失败: {e}")
         logger.error("请先运行 'python run.py' 并完成登录")
         return
+
+    # 把 browser_manager 传给 Crawler，让它可以操作已登录的页面
+    sm = StateMachine(
+        crawler=Crawler(config, browser_manager=browser_mgr),
+        generator=Generator(config),
+        image_handler=ImageHandler(config),
+        publisher=Publisher(config)
+    )
 
     logger.info("Worker 运行中，每 30 秒检查一次任务...")
 
