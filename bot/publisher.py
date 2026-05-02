@@ -46,6 +46,7 @@ class Publisher:
         """
         try:
             browser = self._get_browser()
+            publish_page = browser.new_page()
 
             # 先尝试发布到草稿箱（visible_only_me=True）
             success, msg = browser.publish_note(
@@ -53,8 +54,11 @@ class Publisher:
                 content=content,
                 images=images or [],
                 tags=tags,
-                visible_only_me=True  # 先保存到草稿箱
+                visible_only_me=True,  # 先保存到草稿箱
+                page=publish_page
             )
+
+            publish_page.close()
 
             if success:
                 logger.info(f"笔记已保存到草稿箱: {title}")
@@ -83,13 +87,16 @@ class Publisher:
         """
         try:
             browser = self._get_browser()
+            publish_page = browser.new_page()
             success, msg = browser.publish_note(
                 title=title,
                 content=content,
                 images=images or [],
                 tags=tags,
-                visible_only_me=False  # 直接发布
+                visible_only_me=False,  # 直接发布
+                page=publish_page
             )
+            publish_page.close()
             return success
         except Exception as e:
             logger.error(f"直接发布异常: {e}")

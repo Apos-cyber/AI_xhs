@@ -93,7 +93,7 @@ class TaskDB:
                 )
             else:
                 conn.execute(
-                    "UPDATE tasks SET status=?, updated_at=? WHERE id=?",
+                    "UPDATE tasks SET status=?, updated_at=?, error_msg=NULL WHERE id=?",
                     (status.value, now, task_id)
                 )
             conn.commit()
@@ -124,14 +124,15 @@ class TaskDB:
         return [self._data_to_task(data) for data in data_list]
 
     def get_pending(self) -> List[Task]:
-        """获取所有 NEW 和 FAILED 的任务"""
+        """获取所有需要继续处理的任务（NEW + CRAWLING + GENERATING + APPROVED）"""
         with self._get_conn() as conn:
             conn.row_factory = sqlite3.Row
             rows = conn.execute(
                 """SELECT * FROM tasks
-                   WHERE status IN (?, ?)
+                   WHERE status IN (?, ?, ?, ?)
                    ORDER BY created_at ASC""",
-                (Status.NEW.value, Status.FAILED.value)
+                (Status.NEW.value, Status.CRAWLING.value, Status.GENERATING.value,
+                 Status.APPROVED.value)
             ).fetchall()
             data_list = [{k: row[k] for k in row.keys()} for row in rows]
         return [self._data_to_task(data) for data in data_list]

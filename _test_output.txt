@@ -1,0 +1,9 @@
+=== RAW ===
+<think>
+The user asks in Chinese: "生成一个小红书标题，关于深圳美食，20字以内，只要标题不要解释" which means "Generate a Xiaohongshu title about Shenzhen food, within 20 characters, only the title, no explanation."
+
+We need to output a title in
+</think>
+
+=== AFTER THINK ===
+ink>

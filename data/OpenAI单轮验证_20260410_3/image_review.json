@@ -1,0 +1,66 @@
+[
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI单轮验证_20260410_3\\post_1_无标题_1_cover_1.webp",
+    "analysis": {
+      "summary": "ChatGPT账号异常通知邮件截图，显示账号因异常活动被临时暂停，需验证付款方式恢复订阅",
+      "ocr_text": "我们注意到您的账户存在异常活动\n\n为了保护您的账户，我们已临时暂停了您的订阅。\n\n如需恢复您的订阅，请验证您的付款方式。\n\n立即验证\n\n— ChatGPT",
+      "style": "电子邮件截图界面，深色主题背景，白色文字，ChatGPT品牌设计风格，简约现代的提示通知页面",
+      "match_score": 10,
+      "quality_score": 9,
+      "risk_flags": [],
+      "suitable": true
+    }
+  },
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI单轮验证_20260410_3\\post_2_妈的一觉醒来发现 OpenAI 把我账号_cover_2.webp",
+    "analysis": {
+      "summary": "Twitter账号安全验证通知邮件截图，显示检测到异常登录尝试需要验证",
+      "ocr_text": "Important: Twitter needs to verify your account | We noticed an unusual login attempt on your Twitter account from a new device or location. We sent this email to make sure it's you. | Verify now | If this was you, you can safely ignore this email. | © 2024 X Corp.",
+      "style": "邮件通知截图界面，深色背景，科技风格，Twitter品牌设计",
+      "match_score": 9,
+      "quality_score": 8,
+      "risk_flags": [],
+      "suitable": true
+    }
+  },
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI单轮验证_20260410_3\\post_3_Openai api注册与绑卡问题解决_cover_3.webp",
+    "analysis": {
+      "summary": "一封来自LinkedIn的账号安全警告邮件截图，显示账户存在异常问题",
+      "ocr_text": "From: service@linkedin.com Subject: Your LinkedIn account has been flagged Your account security issue. Your account will be suspended.",
+      "style": "邮箱界面截图，深色主题，专业简洁，白色文字配深蓝背景，典型的英文邮件界面",
+      "match_score": 9,
+      "quality_score": 8,
+      "risk_flags": [],
+      "suitable": true
+    }
+  },
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI单轮验证_20260410_3\\post_4_一夜之间，OpenAI 新模型传闻炸锅_cover_4.webp",
+    "analysis": {
+      "summary": "未提供图片进行审核",
+      "ocr_text": "",
+      "style": "",
+      "match_score": 0,
+      "quality_score": 0,
+      "risk_flags": [
+        "缺少图片文件"
+      ],
+      "suitable": false
+    }
+  },
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI单轮验证_20260410_3\\post_5_Openai Chatgpt plus首_cover_5.webp",
+    "analysis": {
+      "summary": "[理解失败: Expecting value: line 1 column 1 (char 0)]",
+      "ocr_text": "",
+      "style": "",
+      "match_score": 0,
+      "quality_score": 0,
+      "risk_flags": [
+        "analysis_failed"
+      ],
+      "suitable": false
+    }
+  }
+]

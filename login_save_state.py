@@ -31,12 +31,16 @@ def main():
     log(f"状态文件: {storage_file.absolute()}")
 
     with sync_playwright() as p:
-        # 启动临时 context 用于登录
-        temp_dir = os.path.join(os.environ.get('TEMP', '/tmp'), 'xhs_login_temp')
-        os.makedirs(temp_dir, exist_ok=True)
+        # 使用 chrome_data 目录（与 xhs_browser.py 保持一致）
+        import platform
+        if platform.system() == 'Windows':
+            chrome_data_dir = os.path.join(os.getcwd(), 'chrome_data')
+        else:
+            chrome_data_dir = os.path.join(os.path.expanduser('~'), '.config', 'xhs_chrome')
+        os.makedirs(chrome_data_dir, exist_ok=True)
 
         context = p.chromium.launch_persistent_context(
-            user_data_dir=temp_dir,
+            user_data_dir=chrome_data_dir,
             headless=False,
             user_agent=ua,
             viewport={"width": 1280, "height": 720},

@@ -1,4 +1,4 @@
-"""测试 MiniMax image-01 subject_reference 参数"""
+"""LEGACY: 旧 MiniMax 生图测试脚本，仅供历史参考。"""
 import json
 import sys
 import os

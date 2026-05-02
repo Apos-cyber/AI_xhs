@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from xhs_browser import XHSBrowser
 import yaml
 
-# MiniMax API 配置
+# LEGACY: 旧 MiniMax 生图发布脚本，已不再维护。
 API_KEY = "sk-cp-T4tTDdRkiRHg4A_qlSmV_fqH_3hzNjFhcMZo5FvkbxiKTsCLB3-vAMyAMK7Y9G-k5FpU0d1-P3-bGs9k_Y6bYfzCZqTtD88CVV6HBchUTyyDJvUwZQzYLck"
 BASE_URL = "https://api.minimax.chat/v1"
 

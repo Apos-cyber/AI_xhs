@@ -1,136 +1,92 @@
-"""内容处理模块 - AI 优化、OCR 提取"""
-import os
-import base64
+"""内容处理模块 - 统一走 OpenAI provider。"""
 import logging
-from typing import Optional, List, Dict, Tuple
+import os
+import random
+from typing import Dict, List, Optional
 
-try:
-    from openai import OpenAI
-except ImportError:
-    OpenAI = None
-
-try:
-    import anthropic
-except ImportError:
-    anthropic = None
+from bot.openai_provider import OpenAIProvider
 
 logger = logging.getLogger(__name__)
 
 
 class ContentProcessor:
-    """内容处理类 - AI 优化和 OCR"""
+    """内容处理类 - AI 优化、评论生成、标签建议。"""
 
     def __init__(self, config: dict):
-        self.config = config
-        ai_config = config.get("ai", {})
-
-        self.api_key = ai_config.get("api_key", "")
-        self.base_url = ai_config.get("base_url", "https://api.openai.com/v1")
-        self.model = ai_config.get("model", "gpt-4o-mini")
-
-        self.client = None
-        if self.api_key:
-            if "openai" in self.base_url.lower() or "minimax" in self.base_url.lower():
-                if OpenAI:
-                    self.client = OpenAI(api_key=self.api_key, base_url=self.base_url)
-            elif "anthropic" in self.base_url.lower():
-                if anthropic:
-                    self.client = anthropic.Anthropic(api_key=self.api_key)
+        self.config = config or {}
+        self.provider = OpenAIProvider(self.config)
 
     def optimize_title(self, original: str, max_length: int = 30) -> str:
-        """AI 优化标题"""
-        if not self.client:
-            return original[:max_length]
-
-        prompt = f"""请优化以下小红书标题，使其更有吸引力、更适合小红书平台风格。
+        if not original.strip():
+            return ""
+        prompt = f"""请在不改变原意的前提下优化这个小红书标题。
 
 要求：
-1. 标题控制在 {max_length} 字以内
-2. 吸引点击，提高互动
-3. 可添加emoji（适量）
-4. 保留原意
+1. 控制在 {max_length} 字以内
+2. 自然、有吸引力，不要营销腔
+3. 不要输出解释
 
-原标题：{original}
-
-优化后标题："""
-
+原标题：{original}"""
         try:
-            response = self._call_ai(prompt)
-            return response.strip()[:max_length]
+            return self.provider.generate_text(prompt, max_output_tokens=120, temperature=0.6)[:max_length]
         except Exception as e:
-            logger.error(f"标题优化失败: {e}")
+            logger.error("标题优化失败: %s", e)
             return original[:max_length]
 
     def optimize_content(self, original: str, max_length: int = 1000) -> str:
-        """AI 优化正文"""
-        if not self.client:
-            return original[:max_length]
+        if not original.strip():
+            return ""
+        style_guide = self._load_style_guide("content_style_guide.md")
+        prompt = f"""请把下面内容优化成更适合小红书发帖的版本。
 
-        prompt = f"""请优化以下小红书内容，使其更适合小红书平台风格。
+必须遵守的风格规则：
+{style_guide}
 
 要求：
-1. 内容控制在 {max_length} 字以内
-2. 语言自然、有感染力
-3. 适当分段，增加可读性
-4. 可添加适量emoji
-5. 提高互动性（引导评论、收藏）
+1. 控制在 {max_length} 字以内
+2. 真实自然，不要客服腔
+3. 保留分段和呼吸感
+4. 不要输出解释
 
 原内容：
-{original}
-
-优化后内容："""
-
+{original}"""
         try:
-            response = self._call_ai(prompt)
-            return response.strip()[:max_length]
+            return self.provider.generate_text(prompt, max_output_tokens=700, temperature=0.7)[:max_length]
         except Exception as e:
-            logger.error(f"内容优化失败: {e}")
+            logger.error("内容优化失败: %s", e)
             return original[:max_length]
 
     def _load_style_guide(self, filename: str) -> str:
-        """加载风格指南文件"""
         base_dir = os.path.dirname(os.path.abspath(__file__))
         filepath = os.path.join(base_dir, filename)
         try:
-            with open(filepath, 'r', encoding='utf-8') as f:
+            with open(filepath, "r", encoding="utf-8") as f:
                 return f.read()
-        except:
+        except OSError:
             return ""
 
     def generate_comment(self, context: Optional[str] = None) -> str:
-        """AI 生成评论文案"""
-        if not self.client:
-            return "写得真好！"
-
-        # 加载评论风格指南
         style_guide = self._load_style_guide("comment_guidance.md")
-        context_hint = f"笔记内容：{context}" if context else ""
-
+        context_hint = f"笔记内容：{context}" if context else "无上下文"
         prompt = f"""请生成一条自然的小红书评论。
 
-# 评论风格指南
+必须遵守的评论指导：
 {style_guide}
 
-# 要求
-1. 真实、自然，像真人评论
-2. 15-30字左右
-3. 可以是正面评价、提问、或者共情
-4. 不要太正式，也不要太夸张
-
+上下文：
 {context_hint}
 
-评论："""
-
+要求：
+1. 15-30字左右
+2. 像真人，不要客服回复
+3. 只输出评论正文"""
         try:
-            response = self._call_ai(prompt)
-            return response.strip()
+            return self.provider.generate_text(prompt, max_output_tokens=120, temperature=0.8).strip()
         except Exception as e:
-            logger.error(f"评论生成失败: {e}")
+            logger.error("评论生成失败: %s", e)
             return "写得真好！"
 
-    def generate_diverse_comments(self, count: int = 5,
-                                   context: Optional[str] = None) -> List[str]:
-        """生成多条多样化评论"""
+    def generate_diverse_comments(self, count: int = 5, context: Optional[str] = None) -> List[str]:
         comments = []
         templates = [
             "学习到了！",
@@ -142,108 +98,67 @@ class ContentProcessor:
             "感觉很实用",
             "终于找到了！",
             "支持一下！",
-            "太有帮助了"
+            "太有帮助了",
         ]
-
         for _ in range(count):
-            if self.client:
-                comment = self.generate_comment(context)
-                comments.append(comment)
-            else:
+            try:
+                comments.append(self.generate_comment(context))
+            except Exception:
                 comments.append(random.choice(templates))
-
         return comments[:count]
 
     def extract_from_image(self, image_path: str) -> str:
-        """从图片提取文字（OCR）- 需配合 OCR 服务"""
-        # 这里需要调用 OCR 服务，如百度OCR、腾讯OCR等
-        # 暂时返回占位符
-        logger.info(f"图片OCR提取: {image_path}")
-        return "[图片文字提取功能需要配置OCR服务]"
+        prompt = "请提取这张图片中的所有可见文字，按原意输出，不要总结。"
+        try:
+            return self.provider.analyze_image(image_path, prompt, max_output_tokens=400)
+        except Exception as e:
+            logger.error("图片OCR提取失败: %s", e)
+            return "[图片文字提取失败]"
 
     def extract_from_video(self, video_path: str) -> str:
-        """从视频提取文案 - 需配合语音识别服务"""
-        # 这里需要调用语音识别服务
-        logger.info(f"视频文案提取: {video_path}")
-        return "[视频文案提取功能需要配置语音识别服务]"
+        logger.info("视频文案提取尚未接入: %s", video_path)
+        return "[视频文案提取功能需要单独的语音识别服务]"
 
     def suggest_tags(self, content: str, count: int = 5) -> List[str]:
-        """AI 推荐标签"""
-        if not self.client:
-            return ["#小红书", "#种草", "#分享"]
-
-        prompt = f"""请为以下小红书内容推荐标签。
+        prompt = f"""请为以下小红书内容推荐 {count} 个标签。
 
 要求：
-1. 推荐 {count} 个标签
-2. 标签要符合内容主题
-3. 使用 # 开头
+1. 符合内容主题
+2. 每个标签必须以 # 开头
+3. 只输出 JSON 数组
 
 内容：
-{content[:500]}
-
-标签："""
-
+{content[:500]}"""
         try:
-            response = self._call_ai(prompt)
-            tags = []
-            for line in response.split("\n"):
-                line = line.strip()
-                if line.startswith("#"):
-                    tags.append(line)
-                elif line and not line.startswith("标签"):
-                    tags.append(f"#{line}")
-            return tags[:count]
+            tags = self.provider.generate_json(prompt, max_output_tokens=200)
+            if isinstance(tags, list):
+                raw_tags = tags
+            else:
+                raw_tags = tags.get("tags", [])
+            normalized = []
+            for tag in raw_tags:
+                tag = str(tag).strip()
+                if not tag:
+                    continue
+                if not tag.startswith("#"):
+                    tag = f"#{tag.lstrip('#')}"
+                normalized.append(tag)
+            return normalized[:count] or ["#小红书"]
         except Exception as e:
-            logger.error(f"标签推荐失败: {e}")
-            return ["#小红书"]
+            logger.error("标签推荐失败: %s", e)
+            return ["#小红书", "#分享", "#记录生活"][:count]
 
     def batch_optimize(self, items: List[Dict]) -> List[Dict]:
-        """批量优化内容"""
         optimized = []
         for item in items:
             title = self.optimize_title(item.get("title", ""))
             content = self.optimize_content(item.get("content", ""))
             tags = self.suggest_tags(content)
-            optimized.append({
-                **item,
-                "title": title,
-                "content": content,
-                "tags": tags
-            })
+            optimized.append({**item, "title": title, "content": content, "tags": tags})
         return optimized
-
-    def _call_ai(self, prompt: str) -> str:
-        """调用 AI"""
-        if not self.client:
-            raise RuntimeError("AI 客户端未初始化")
-
-        # OpenAI 格式
-        if hasattr(self.client, "chat"):
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=500,
-                temperature=0.8
-            )
-            return response.choices[0].message.content
-        # Anthropic 格式
-        elif hasattr(self.client, "messages"):
-            response = self.client.messages.create(
-                model=self.model.replace("claude-", ""),
-                max_tokens=500,
-                messages=[{"role": "user", "content": prompt}]
-            )
-            return response.content[0].text
-        else:
-            raise RuntimeError("不支持的 AI 客户端格式")
-
-
-import random
 
 
 def test_processor():
-    """测试内容处理"""
     import yaml
 
     with open("config.yaml", "r", encoding="utf-8") as f:

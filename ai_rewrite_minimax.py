@@ -1,4 +1,7 @@
-"""使用 MiniMax AI 改写爆款笔记 - 简化版"""
+"""LEGACY: 旧 MiniMax 改写脚本，已不再维护。
+
+请改用 `python run.py add "<话题>"` 进入新的 OpenAI 主链。
+"""
 import json
 import sys
 import os
@@ -17,7 +20,7 @@ except ImportError:
 import yaml
 
 print("=" * 60)
-print("MiniMax AI 改写爆款笔记")
+print("LEGACY 脚本：MiniMax AI 改写爆款笔记")
 print("=" * 60)
 
 def load_config():

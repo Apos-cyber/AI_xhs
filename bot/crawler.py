@@ -1,4 +1,4 @@
-"""爆款爬虫模块 - 使用 Playwright 爬取网页版搜索结果"""
+"""爆款爬虫模块 - 使用 Playwright 从 __INITIAL_STATE__ 提取数据"""
 import logging
 import json
 import time
@@ -17,14 +17,55 @@ class Crawler:
     def __init__(self, config: dict = None, browser_manager=None):
         self.config = config or {}
         self.browser_manager = browser_manager
-        self.api = None  # 保留，旧方法未删除
 
     def _get_page(self):
-        """从 BrowserManager 获取 Playwright Page"""
+        """获取一个新页面（避免复用已损坏的共享页面）"""
         if self.browser_manager is None:
             from .browser import BrowserManager
             self.browser_manager = BrowserManager()
-        return self.browser_manager.get_page()
+        return self.browser_manager.new_page()
+
+    def _get_initial_state(self, page):
+        """从 __INITIAL_STATE__ 提取搜索结果数据"""
+        return page.evaluate("""
+            () => {
+                try {
+                    const state = window.__INITIAL_STATE__;
+                    if (!state || !state.search || !state.search.feeds) {
+                        return { notes: [] };
+                    }
+                    const feeds = state.search.feeds._rawValue || [];
+                    const notes = [];
+                    feeds.forEach(item => {
+                        if (!item.noteCard) return;
+                        const nc = item.noteCard;
+                        let imageUrl = '';
+                        if (nc.imageList && nc.imageList[0]) {
+                            const img = nc.imageList[0];
+                            if (img.infoList && img.infoList[0]) {
+                                imageUrl = img.infoList[0].url || img.infoList[0].urlDefault || '';
+                            }
+                            if (!imageUrl) {
+                                imageUrl = img.url || img.urlDefault || '';
+                            }
+                        }
+                        notes.push({
+                            id: item.id,
+                            displayTitle: nc.displayTitle || nc.title || '',
+                            type: nc.type || 'normal',
+                            user: nc.user?.nickname || '',
+                            likedCount: nc.interactInfo?.likedCount || 0,
+                            collectedCount: nc.interactInfo?.collectedCount || 0,
+                            imageUrl: imageUrl,
+                            url: `https://www.xiaohongshu.com/discovery/item/${item.id}`
+                        });
+                    });
+                    return { notes };
+                } catch (e) {
+                    return { notes: [], error: e.message };
+                }
+            }
+        """)
 
     def crawl(self, topic: str, limit: int = 10) -> List[str]:
         """使用 Playwright 爬取话题相关的爆款笔记
@@ -37,185 +78,79 @@ class Crawler:
             参考笔记 ID 列表
         """
         logger.info(f"开始爬取话题: {topic}")
+        max_attempts = 3
+        last_error = None
+        search_url = f"https://www.xiaohongshu.com/search_result?keyword={topic}&type=51"
 
-        try:
-            page = self._get_page()
+        for attempt in range(1, max_attempts + 1):
+            page = None
+            try:
+                page = self._get_page()
+                logger.info(f"访问: {search_url} (尝试 {attempt}/{max_attempts})")
+                page.goto(search_url, wait_until="domcontentloaded", timeout=30000)
+                time.sleep(random.uniform(2, 4))
 
-            # 访问搜索结果页
-            search_url = f"https://www.xiaohongshu.com/search_result?keyword={topic}"
-            logger.info(f"访问: {search_url}")
-            page.goto(search_url, wait_until="domcontentloaded", timeout=30000)
+                all_notes = []
+                seen = set()
 
-            # 等待页面加载
-            time.sleep(3)
+                for scroll_round in range(8):
+                    self._human_scroll(page)
+                    time.sleep(random.uniform(1.5, 2.5))
 
-            # 滚动页面加载更多内容（通常需要滚动触发懒加载）
-            for _ in range(3):
-                self._human_scroll(page)
-                time.sleep(2)
+                    state = self._get_initial_state(page)
+                    if state and state.get('notes'):
+                        for note in state['notes']:
+                            note_id = note.get('id', '')
+                            if note_id and note_id not in seen:
+                                seen.add(note_id)
+                                all_notes.append(note)
+                                if note.get('displayTitle'):
+                                    logger.debug(f"  找到: {note['displayTitle'][:40]}")
 
-            # 提取笔记数据
-            notes = self._extract_notes(page, limit)
-            logger.info(f"爬取完成: {topic}，获取 {len(notes)} 篇笔记")
+                    logger.info(f"  第{scroll_round + 1}次滚动，累计 {len(all_notes)} 篇笔记")
+                    if len(all_notes) >= limit:
+                        break
 
-            # 保存到缓存
-            self._save_reference(topic, notes)
+                notes = all_notes[:limit]
+                logger.info(f"爬取完成: {topic}，获取 {len(notes)} 篇笔记")
+                self._save_reference(topic, notes)
+                return [n['id'] for n in notes if n.get('id')]
+            except Exception as e:
+                last_error = e
+                logger.warning(f"爬取尝试 {attempt}/{max_attempts} 失败: {e}")
+                time.sleep(1.0 + attempt * 0.5)
+            finally:
+                try:
+                    if page and not page.is_closed():
+                        page.close()
+                except Exception:
+                    pass
 
-            # 返回笔记 ID 列表
-            note_ids = []
-            for note in notes:
-                note_id = note.get("id") or note.get("note_id")
-                if note_id:
-                    note_ids.append(note_id)
-
-            return note_ids
-
-        except Exception as e:
-            logger.error(f"爬取失败: {e}")
-            raise
+        logger.error(f"爬取失败: {last_error}")
+        raise last_error
 
     def _human_scroll(self, page):
-        """模拟人类滚动"""
-        scroll_amount = random.randint(300, 800)
-        page.mouse.wheel(0, scroll_amount)
-        time.sleep(random.uniform(0.5, 1.5))
+        """模拟人类滚动（WheelEvent 触发虚拟列表）"""
+        viewport = page.viewport_size
+        viewport_height = viewport['height'] if viewport else 720
+        delta = int(viewport_height * 0.7) + random.randint(-50, 50)
+        delta = max(300, delta)
 
-    def _extract_notes(self, page, limit: int = 10) -> List[Dict]:
-        """从页面提取笔记数据"""
-        notes = []
-
-        # 小红书搜索结果页的笔记卡片选择器
-        # 尝试多种可能的选择器
-        selectors = [
-            '.feeds-page .note-item',
-            '.search-result .note-card',
-            '[class*="note-item"]',
-            '[class*="feeds"] > div',
-            '.container .item',
-        ]
-
-        for selector in selectors:
-            try:
-                items = page.locator(selector)
-                count = items.count()
-                if count > 0:
-                    logger.info(f"使用选择器 '{selector}' 找到 {count} 个元素")
-                    for i in range(min(count, limit)):
-                        try:
-                            item = items.nth(i)
-                            note = self._extract_single_note(item)
-                            if note:
-                                notes.append(note)
-                        except Exception as e:
-                            logger.debug(f"提取笔记 {i} 失败: {e}")
-                            continue
-                    if notes:
-                        break
-            except Exception:
-                continue
-
-        # 如果上述选择器都没找到，尝试通用方法
-        if not notes:
-            notes = self._extract_notes_fallback(page, limit)
-
-        return notes
-
-    def _extract_single_note(self, item) -> Dict:
-        """从单个卡片元素提取笔记信息"""
-        try:
-            # 提取标题
-            title = ""
-            for sel in ['[class*="title"]', '.title', '[class*="name"]']:
-                try:
-                    el = item.locator(sel).first
-                    if el.count() > 0:
-                        title = el.text_content() or ""
-                        if title.strip():
-                            break
-                except Exception:
-                    continue
-
-            # 提取笔记链接
-            link = ""
-            for sel in ['a[href*="/discovery/item/"]', 'a[href*="/user/profile/"]', 'a']:
-                try:
-                    el = item.locator(sel).first
-                    if el.count() > 0:
-                        href = el.get_attribute("href") or ""
-                        if "/discovery/item/" in href:
-                            link = href if href.startswith("http") else f"https://www.xiaohongshu.com{href}"
-                            break
-                        elif "/user/profile/" in href and "xsec_source" in href:
-                            # 格式: /user/profile/{userId}/{noteId}?xsec_token=xxx
-                            parts = href.split("/")
-                            # noteId 在 userId 之后
-                            idx = -1
-                            for j, p in enumerate(parts):
-                                if p and not p.startswith("?"):
-                                    idx = j
-                            if idx >= 0 and idx + 1 < len(parts):
-                                note_id_part = parts[idx + 1].split("?")[0]
-                                link = f"https://www.xiaohongshu.com/explore/{note_id_part}"
-                                break
-                except Exception:
-                    continue
-
-            # 提取 ID 从链接
-            note_id = ""
-            if link:
-                if "/discovery/item/" in link:
-                    import re
-                    m = re.search(r'/discovery/item/([a-zA-Z0-9]+)', link)
-                    if m:
-                        note_id = m.group(1)
-
-            # 提取描述/正文
-            desc = ""
-            for sel in ['[class*="desc"]', '[class*="content"]', '[class*="text"]', '.desc']:
-                try:
-                    el = item.locator(sel).first
-                    if el.count() > 0:
-                        desc = el.text_content() or ""
-                        if desc.strip():
-                            break
-                except Exception:
-                    continue
-
-            if title or note_id:
-                return {
-                    "id": note_id,
-                    "title": title.strip() if title else "",
-                    "content": desc.strip() if desc else "",
-                    "link": link,
-                }
-        except Exception as e:
-            logger.debug(f"提取单条笔记失败: {e}")
-        return None
-
-    def _extract_notes_fallback(self, page, limit: int) -> List[Dict]:
-        """备用提取方法：直接在页面 HTML 里搜索笔记 ID 模式"""
-        notes = []
-        try:
-            import re
-            html = page.content()
-
-            # 匹配 /discovery/item/xxxxx 模式
-            pattern = r'/discovery/item/([a-zA-Z0-9]+)'
-            matches = re.findall(pattern, html)
-            seen = set()
-            for m in matches[:limit]:
-                if m not in seen:
-                    seen.add(m)
-                    notes.append({
-                        "id": m,
-                        "title": "",
-                        "content": "",
-                        "link": f"https://www.xiaohongshu.com/explore/{m}"
-                    })
-            logger.info(f"备用提取方法找到 {len(notes)} 篇笔记")
-        except Exception as e:
-            logger.debug(f"备用提取失败: {e}")
-        return notes
+        page.evaluate(f"""
+            (delta) => {{
+                const container = document.querySelector('.feeds-page')
+                    || document.querySelector('.note-scroller')
+                    || document.documentElement;
+                const wheelEvent = new WheelEvent('wheel', {{
+                    deltaY: delta,
+                    deltaMode: 0,
+                    bubbles: true,
+                    cancelable: true,
+                    view: window
+                }});
+                container.dispatchEvent(wheelEvent);
+            }}
+        """, delta)
 
     def _save_reference(self, topic: str, notes: List[Dict]):
         """保存参考素材到本地 JSON 文件"""

@@ -407,3 +407,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+"""LEGACY: 社会调研旧脚本，内部仍有历史 MiniMax 逻辑，已不再作为主链维护。"""

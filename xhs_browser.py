@@ -42,6 +42,7 @@ class XHSBrowser:
         self.browser: Optional[Browser] = None
         self.context: Optional[BrowserContext] = None
         self.page: Optional[Page] = None
+        self.playwright = None
         self._used_storage_state: bool = False
 
     def _log(self, msg: str):
@@ -59,7 +60,7 @@ class XHSBrowser:
         if sync_playwright is None:
             raise RuntimeError("请安装 playwright: pip install playwright && playwright install")
 
-        playwright = sync_playwright().start()
+        self.playwright = sync_playwright().start()
 
         # 创建浏览器参数
         browser_args = [
@@ -72,7 +73,7 @@ class XHSBrowser:
         # 如果指定了storage_state，使用普通上下文
         if storage_state and os.path.exists(storage_state):
             self._log(f"使用登录状态文件: {storage_state}")
-            self.browser = playwright.chromium.launch(
+            self.browser = self.playwright.chromium.launch(
                 headless=self.headless,
                 slow_mo=self.slow_mo,
                 args=browser_args
@@ -95,7 +96,7 @@ class XHSBrowser:
 
             # 使用持久化上下文
             try:
-                self.context = playwright.chromium.launch_persistent_context(
+                self.context = self.playwright.chromium.launch_persistent_context(
                     user_data_dir=chrome_path,
                     headless=self.headless,
                     slow_mo=self.slow_mo,
@@ -108,7 +109,7 @@ class XHSBrowser:
                 self._used_storage_state = True
             except Exception as e:
                 self._log(f"启动持久化浏览器失败: {e}")
-                self.browser = playwright.chromium.launch(
+                self.browser = self.playwright.chromium.launch(
                     headless=self.headless,
                     slow_mo=self.slow_mo,
                     args=browser_args
@@ -130,12 +131,75 @@ class XHSBrowser:
 
         self._log("浏览器已启动")
 
+    def new_page(self):
+        """创建新页面（用于发布，避免复用爬虫的已关闭页面）"""
+        try:
+            if self.context:
+                new_page = self.context.new_page()
+                new_page.add_init_script("""
+                    Object.defineProperty(navigator, 'webdriver', {
+                        get: () => undefined,
+                        configurable: true
+                    });
+                """)
+                return new_page
+            if self.page and not self.page.is_closed():
+                return self.page
+            raise RuntimeError("当前没有可用页面")
+        except Exception as e:
+            self._log(f"创建新页面失败: {e}，尝试重建上下文")
+            try:
+                if self.context and getattr(self.context, "pages", None):
+                    for existing in self.context.pages:
+                        if not existing.is_closed():
+                            return existing
+
+                if self.browser:
+                    self.context = self.browser.new_context(
+                        viewport=self.viewport,
+                        user_agent=self.user_agent
+                    )
+                    new_page = self.context.new_page()
+                    new_page.add_init_script("""
+                        Object.defineProperty(navigator, 'webdriver', {
+                            get: () => undefined,
+                            configurable: true
+                        });
+                    """)
+                    self.page = new_page
+                    return new_page
+            except Exception as inner:
+                self._log(f"重建上下文失败: {inner}")
+            raise RuntimeError("无法创建可用页面")
+
     def close(self):
-        """关闭浏览器"""
-        if self.page:
-            self.page.close()
-        # 注意：不再关闭 context 和 browser，以便下次复用登录状态
-        self._log("浏览器已关闭（保持登录状态）")
+        """彻底关闭浏览器和 Playwright 句柄。"""
+        try:
+            if self.page:
+                self.page.close()
+        except Exception:
+            pass
+        try:
+            if self.context:
+                self.context.close()
+        except Exception:
+            pass
+        try:
+            if self.browser:
+                self.browser.close()
+        except Exception:
+            pass
+        try:
+            if self.playwright:
+                self.playwright.stop()
+        except Exception:
+            pass
+
+        self.page = None
+        self.context = None
+        self.browser = None
+        self.playwright = None
+        self._log("浏览器已关闭")
 
     def __enter__(self):
         self.launch()
@@ -333,7 +397,8 @@ class XHSBrowser:
 
     def publish_note(self, title: str, content: str, images: List[str],
                      tags: Optional[List[str]] = None,
-                     visible_only_me: bool = True) -> Tuple[bool, str]:
+                     visible_only_me: bool = True,
+                     page=None) -> Tuple[bool, str]:
         """发布笔记
 
         Args:
@@ -342,10 +407,16 @@ class XHSBrowser:
             images: 图片路径列表
             tags: 标签列表
             visible_only_me: 是否仅自己可见
+            page: 可选，指定使用的 Page（不指定则创建新页面）
 
         Returns:
             (success, message)
         """
+        # 使用指定的 page 或创建新页面
+        use_page = page if page is not None else self.new_page()
+        original_page = self.page
+        self.page = use_page
+
         try:
             self.goto_creator_center()
             self.human.random_delay(1, 3)
@@ -378,6 +449,8 @@ class XHSBrowser:
         except Exception as e:
             self._log(f"发布笔记失败: {e}")
             return False, str(e)
+        finally:
+            self.page = original_page
 
     def _switch_to_image_mode(self):
         """切换到图文发布模式"""

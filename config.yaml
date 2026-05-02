@@ -28,10 +28,18 @@ xhs:
     - "20:00"
 
 ai:
-  # API 配置（支持 OpenAI 兼容格式）
-  api_key: "sk-cp-T4tTDdRkiRHg4A_qlSmV_fqH_3hzNjFhcMZo5FvkbxiKTsCLB3-vAMyAMK7Y9G-k5FpU0d1-P3-bGs9k_Y6bYfzCZqTtD88CVV6HBchUTyyDJvUwZQzYLck"
-  base_url: "https://api.minimax.chat/v1"
-  model: "minimax-m2.7-highspeed"
+  # Claude 兼容渠道配置
+  provider: "anthropic_compat"
+  api_key_env: "GPT_AGENT_API_KEY"
+  api_key: ""
+  base_url: "https://gpt-agent.cc/v1"
+  anthropic_version: "2023-06-01"
+  text_model: "claude-sonnet-4-6"
+  vision_model: "claude-sonnet-4-6"
+  image_model: ""
+  use_responses_api: false
+  min_images: 3
+  enable_ai_image_generation: false
 
 content:
   # 素材目录

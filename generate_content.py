@@ -1,4 +1,7 @@
-"""使用 MiniMax AI 根据标题生成匹配的正文内容"""
+"""LEGACY: 旧 MiniMax 正文生成脚本，已不再维护。
+
+请改用 `run.py + bot/*` 的 OpenAI 主链。
+"""
 import json
 import sys
 import os

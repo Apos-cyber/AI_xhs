@@ -1,8 +1,8 @@
-"""AI 文案生成器"""
+"""AI 文案生成器."""
 import logging
 import sys
 from pathlib import Path
-from typing import List, Dict, Optional
+from typing import Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -11,193 +11,285 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 
 class Generator:
-    def __init__(self, config: dict = None):
+    def __init__(self, config: dict = None, provider=None):
         if config is None:
             import yaml
+
             config_path = PROJECT_ROOT / "config.yaml"
             if config_path.exists():
                 with open(config_path, "r", encoding="utf-8") as f:
                     config = yaml.safe_load(f)
             else:
                 config = {}
-        self.config = config
-        self.processor = self._get_processor()
+        self.config = config or {}
+        self.provider = provider or self._get_provider()
 
-    def _get_processor(self):
-        """延迟加载 ContentProcessor"""
-        from content_processor import ContentProcessor
-        return ContentProcessor(self.config)
+    def _get_provider(self):
+        from .openai_provider import OpenAIProvider
+
+        return OpenAIProvider(self.config)
 
     def _load_file(self, filename: str) -> str:
-        """加载同目录下的文本文件"""
         filepath = PROJECT_ROOT / filename
         if filepath.exists():
             with open(filepath, "r", encoding="utf-8") as f:
                 return f.read()
         return ""
 
-    def generate(self, topic: str, reference_notes: List[str]) -> Dict:
-        """根据话题和参考笔记生成文案
-
-        Args:
-            topic: 话题
-            reference_notes: 参考笔记 ID 列表
-
-        Returns:
-            {"title": "...", "content": "...", "refs": [...], "ref_images": [...], "image_prompts": [...]}
-        """
-        logger.info(f"开始生成文案: {topic}")
-
-        personality = self._load_file("personality.md")
-        style_guide = self._load_file("comment_guidance.md")
-
-        # 获取参考笔记内容
-        from .crawler import Crawler
-        crawler = Crawler(self.config)
-        ref_notes_data = crawler.get_cached_reference(topic)
-
-        ref_summaries = []
-        ref_images = []
-        for note in ref_notes_data[:5]:
-            title = note.get("title", "")
-            content = note.get("content", "") or note.get("desc", "")
-            if title:
-                ref_summaries.append(f"标题: {title}\n内容: {content[:200]}")
-            imgs = note.get("image_list") or note.get("images", [])
-            if isinstance(imgs, list):
-                ref_images.extend([img.get("url") or img.get("path") for img in imgs[:2] if isinstance(img, dict)])
-
-        ref_text = "\n\n".join(ref_summaries) if ref_summaries else "（无参考素材）"
-
-        # 分别生成标题和内容
-        title = self._generate_title(topic, personality, ref_summaries)
-        content = self._generate_content(topic, personality, style_guide, ref_summaries)
-        image_prompts = self._generate_image_prompts(topic, content)
-
-        logger.info(f"文案生成完成: {title[:30]}...")
-
+    def _load_guides(self) -> Dict[str, str]:
         return {
-            "title": title,
-            "content": content,
-            "refs": [n.get("title", "") for n in ref_notes_data[:5]],
-            "ref_images": ref_images[:6],
-            "image_prompts": image_prompts,
+            "personality": self._load_file("personality.md"),
+            "comment_guidance": self._load_file("comment_guidance.md"),
+            "content_style_guide": self._load_file("content_style_guide.md"),
         }
 
-    def _generate_title(self, topic: str, personality: str, ref_summaries: List[str]) -> str:
-        """生成标题"""
-        ref_text = "\n".join([f"- {s}" for s in ref_summaries[:3]]) if ref_summaries else "（无参考）"
-        prompt = f"""你是一个真实的小红书博主，参考以下爆款标题风格，生成一个新标题。
+    def generate(self, topic: str, reference_notes: List) -> Dict:
+        logger.info("开始生成文案: %s", topic)
+        logger.info(
+            "文案生成渠道: provider=%s base_url=%s model=%s",
+            getattr(self.provider, "provider", "unknown"),
+            getattr(self.provider, "base_url", "unknown"),
+            getattr(self.provider, "text_model", "unknown"),
+        )
+        guides = self._load_guides()
+        ref_notes_data = self._resolve_reference_notes(topic, reference_notes)
 
-人格设定：
-{personality}
+        ref_summaries = self._build_reference_summaries(ref_notes_data)
+        ref_images = self._extract_reference_images(ref_notes_data)
 
-参考爆款标题：
+        result = self._generate_post_package(
+            topic=topic,
+            guides=guides,
+            ref_summaries=ref_summaries,
+            retry=True,
+        )
+
+        logger.info("文案生成完成: %s", result["title"][:30])
+        return {
+            "title": result["title"],
+            "content": result["content"],
+            "tags": result["tags"],
+            "refs": [n.get("displayTitle") or n.get("title", "") for n in ref_notes_data[:5]],
+            "ref_images": ref_images[:6],
+            "image_prompts": result["image_prompts"],
+            "style_check": result["style_check"],
+        }
+
+    def _resolve_reference_notes(self, topic: str, reference_notes: List) -> List[Dict]:
+        if reference_notes and isinstance(reference_notes, list):
+            first = reference_notes[0]
+            if isinstance(first, dict):
+                return reference_notes
+        from .crawler import Crawler
+
+        crawler = Crawler(self.config)
+        return crawler.get_cached_reference(topic)
+
+    def _build_reference_summaries(self, notes: List[Dict]) -> List[str]:
+        summaries = []
+        for note in notes[:5]:
+            title = note.get("displayTitle") or note.get("title", "")
+            content = note.get("content", "") or note.get("desc", "")
+            user = note.get("user", "")
+            liked = note.get("likedCount", 0)
+            collected = note.get("collectedCount", 0)
+            if title:
+                summaries.append(
+                    f"标题: {title}\n作者: {user}\n互动: 点赞{liked} 收藏{collected}\n摘要: {content[:160]}"
+                )
+        return summaries
+
+    def _extract_reference_images(self, notes: List[Dict]) -> List[str]:
+        images: List[str] = []
+        for note in notes[:5]:
+            image_url = note.get("imageUrl")
+            if image_url:
+                images.append(image_url)
+            extra = note.get("image_list") or note.get("images", [])
+            if isinstance(extra, list):
+                for item in extra[:2]:
+                    if isinstance(item, dict):
+                        url = item.get("url") or item.get("path")
+                        if url:
+                            images.append(url)
+        return images
+
+    def _generate_post_package(
+        self,
+        *,
+        topic: str,
+        guides: Dict[str, str],
+        ref_summaries: List[str],
+        retry: bool,
+    ) -> Dict:
+        prompt = self._build_post_prompt(topic, guides, ref_summaries)
+        system_prompt = (
+            "你是小红书文案生成器。你必须严格遵守用户提供的全部指导文件。"
+            "如果指导文件和你的习惯冲突，以指导文件为绝对优先级。"
+            "输出必须是合法 JSON，不要输出解释。"
+        )
+        result = self.provider.generate_json(
+            prompt,
+            system_prompt=system_prompt,
+            max_output_tokens=1800,
+            temperature=0.8,
+        )
+
+        normalized = {
+            "title": self._clean_line(result.get("title", "")),
+            "content": (result.get("content", "") or "").strip(),
+            "tags": self._normalize_tags(result.get("tags", [])),
+            "image_prompts": self._normalize_short_lines(result.get("image_prompts", []), 5),
+        }
+        issues = self.validate_post(normalized)
+        normalized["style_check"] = {"passed": not issues, "issues": issues}
+
+        if issues and retry:
+            repair_prompt = self._build_repair_prompt(topic, guides, ref_summaries, normalized, issues)
+            repaired = self.provider.generate_json(
+                repair_prompt,
+                system_prompt=system_prompt,
+                max_output_tokens=1800,
+                temperature=0.5,
+            )
+            normalized = {
+                "title": self._clean_line(repaired.get("title", "")),
+                "content": (repaired.get("content", "") or "").strip(),
+                "tags": self._normalize_tags(repaired.get("tags", [])),
+                "image_prompts": self._normalize_short_lines(repaired.get("image_prompts", []), 5),
+            }
+            issues = self.validate_post(normalized)
+            normalized["style_check"] = {"passed": not issues, "issues": issues}
+
+        return normalized
+
+    def _build_post_prompt(self, topic: str, guides: Dict[str, str], ref_summaries: List[str]) -> str:
+        ref_text = "\n\n".join(ref_summaries) if ref_summaries else "（暂无参考素材）"
+        return f"""请基于以下资料生成一篇小红书帖子，严格服从指导文件。
+
+【人格设定 / 必须遵守】
+{guides["personality"]}
+
+【评论口语风格 / 必须吸收其自然口吻，但不要把它写成评论】
+{guides["comment_guidance"]}
+
+【帖子结构与排版规则 / 必须遵守】
+{guides["content_style_guide"]}
+
+【参考爆款摘要】
 {ref_text}
 
-话题：{topic}
+【本次话题】
+{topic}
 
-要求：
-1. 标题 20 字以内
-2. 有吸引力，像真人写的
-3. 不要太营销号感
-4. 可以带点悬念或情绪
+请输出 JSON，对象字段固定为：
+{{
+  "title": "20字以内标题",
+  "content": "帖子正文",
+  "tags": ["#标签1", "#标签2", "#标签3"],
+  "image_prompts": ["配图描述1", "配图描述2", "配图描述3"]
+}}
 
-生成标题："""
+硬性要求：
+1. 绝对不能脱离指导文件。
+2. 标题必须控制在20字以内。
+3. 正文必须像真人发帖，不要客服腔，不要营销腔。
+4. 正文分段自然，保留呼吸感。
+5. 标签 3 到 5 个，必须以 # 开头。
+6. image_prompts 输出 3 到 5 条，适合生成生活化真实配图。
+7. 不要输出 markdown，不要输出解释。"""
 
-        try:
-            from openai import OpenAI
-            ai_config = self.config.get("ai", {})
-            client = OpenAI(
-                api_key=ai_config.get("api_key", ""),
-                base_url=ai_config.get("base_url", "https://api.openai.com/v1")
-            )
-            model = ai_config.get("model", "MiniMax-M2.7-highspeed")
-            response = client.chat.completions.create(
-                model=model,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=50,
-                temperature=0.8
-            )
-            return response.choices[0].message.content.strip().strip('"')
-        except Exception as e:
-            logger.warning(f"AI 生成标题失败: {e}，使用默认标题")
-            return f"关于{topic}的一些分享"
+    def _build_repair_prompt(
+        self,
+        topic: str,
+        guides: Dict[str, str],
+        ref_summaries: List[str],
+        current: Dict,
+        issues: List[str],
+    ) -> str:
+        ref_text = "\n\n".join(ref_summaries) if ref_summaries else "（暂无参考素材）"
+        return f"""下面这份帖子没有通过校验，请只修复问题并重新输出合法 JSON。
 
-    def _generate_content(self, topic: str, personality: str, style_guide: str, ref_summaries: List[str]) -> str:
-        """生成正文"""
-        ref_text = "\n".join([f"- {s}" for s in ref_summaries[:3]]) if ref_summaries else "（无参考）"
-        prompt = f"""你是一个真实的小红书博主，参考以下风格和爆款内容，生成一篇新帖子。
+【人格设定 / 必须遵守】
+{guides["personality"]}
 
-人格设定：
-{personality}
+【评论风格指导】
+{guides["comment_guidance"]}
 
-风格要求：
-{style_guide}
+【帖子风格与结构指导 / 必须遵守】
+{guides["content_style_guide"]}
 
-参考爆款：
+【参考爆款摘要】
 {ref_text}
 
-话题：{topic}
+【话题】
+{topic}
 
-要求：
-1. 口语化，像真人聊天
-2. 有情绪但不过度
-3. 2-4段，每段2-4行
-4. 可以加适量 emoji
-5. 结尾引导互动
-6. 200字以内
+【当前输出】
+{current}
 
-生成内容："""
+【必须修复的问题】
+{issues}
 
-        try:
-            from openai import OpenAI
-            ai_config = self.config.get("ai", {})
-            client = OpenAI(
-                api_key=ai_config.get("api_key", ""),
-                base_url=ai_config.get("base_url", "https://api.openai.com/v1")
-            )
-            model = ai_config.get("model", "MiniMax-M2.7-highspeed")
-            response = client.chat.completions.create(
-                model=model,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=500,
-                temperature=0.8
-            )
-            return response.choices[0].message.content.strip().strip('"')
-        except Exception as e:
-            logger.warning(f"AI 生成内容失败: {e}")
-            return f"今天来聊聊{topic}，觉得还不错，分享给大家~"
+重新输出 JSON，对象字段仍然只能是 title、content、tags、image_prompts。"""
 
-    def _generate_image_prompts(self, topic: str, content: str) -> List[str]:
-        """生成配图提示词（供图生图 API 使用）"""
-        prompt = f"""根据以下小红书文案，描述适合用作配图的场景。
+    def validate_post(self, post: Dict) -> List[str]:
+        issues = []
+        title = post.get("title", "")
+        content = post.get("content", "")
+        tags = post.get("tags", [])
+        image_prompts = post.get("image_prompts", [])
 
-文案：{content[:200]}
+        if not title:
+            issues.append("标题不能为空")
+        if len(title) > 20:
+            issues.append("标题必须在20字以内")
+        if "1." in content or "2." in content:
+            issues.append("正文不能写成编号清单")
+        paragraphs = [p.strip() for p in content.split("\n\n") if p.strip()]
+        if len(paragraphs) < 2:
+            issues.append("正文至少需要2段，保持留白感")
+        if not content:
+            issues.append("正文不能为空")
+        if not (3 <= len(tags) <= 5):
+            issues.append("标签数量必须是3到5个")
+        if any(not tag.startswith("#") for tag in tags):
+            issues.append("所有标签必须以 # 开头")
+        if not (3 <= len(image_prompts) <= 5):
+            issues.append("配图描述必须提供3到5条")
+        return issues
 
-话题：{topic}
+    def _normalize_tags(self, value: Optional[List[str]]) -> List[str]:
+        if isinstance(value, str):
+            value = [item.strip() for item in value.splitlines() if item.strip()]
+        value = value or []
+        tags = []
+        for item in value:
+            item = self._clean_line(str(item))
+            if not item:
+                continue
+            if not item.startswith("#"):
+                item = f"#{item.lstrip('#')}"
+            tags.append(item)
+        deduped = []
+        for tag in tags:
+            if tag not in deduped:
+                deduped.append(tag)
+        return deduped[:5]
 
-要求：生成 3-5 个简短的图片描述，每个 20 字以内，用于 AI 生成配图。
-格式：一行一个描述
+    def _normalize_short_lines(self, value: Optional[List[str]], limit: int) -> List[str]:
+        if isinstance(value, str):
+            value = [item.strip("- ").strip() for item in value.splitlines() if item.strip()]
+        prompts = []
+        for item in value or []:
+            cleaned = self._clean_line(str(item))
+            if cleaned:
+                prompts.append(cleaned[:40])
+        deduped = []
+        for item in prompts:
+            if item not in deduped:
+                deduped.append(item)
+        return deduped[:limit]
 
-描述："""
-
-        try:
-            from openai import OpenAI
-            ai_config = self.config.get("ai", {})
-            client = OpenAI(
-                api_key=ai_config.get("api_key", ""),
-                base_url=ai_config.get("base_url", "https://api.openai.com/v1")
-            )
-            model = ai_config.get("model", "MiniMax-M2.7-highspeed")
-            response = client.chat.completions.create(
-                model=model,
-                messages=[{"role": "user", "content": prompt}],
-                max_tokens=200,
-                temperature=0.7
-            )
-            lines = response.choices[0].message.content.strip().split("\n")
-            return [l.strip() for l in lines if l.strip()][:5]
-        except Exception as e:
-            logger.warning(f"生成图片提示词失败: {e}")
-            return []
+    def _clean_line(self, text: str) -> str:
+        return text.strip().strip('"').strip("'").strip()

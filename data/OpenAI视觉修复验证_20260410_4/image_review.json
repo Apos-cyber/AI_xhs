@@ -1,0 +1,68 @@
+[
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI视觉修复验证_20260410_4\\post_1_openai 亲自下场教你写前端了_cover_1.webp",
+    "analysis": {
+      "summary": "未提供图片文件",
+      "ocr_text": "",
+      "style": "",
+      "match_score": 0,
+      "quality_score": 0,
+      "risk_flags": [
+        "未上传图片"
+      ],
+      "suitable": false
+    }
+  },
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI视觉修复验证_20260410_4\\post_2_一夜之间，OpenAI 新模型传闻炸锅_cover_2.webp",
+    "analysis": {
+      "summary": "暖色调酒店房间内景，床铺、衣柜、桌子等家具布置完整",
+      "ocr_text": "",
+      "style": "暖色调室内场景，现代简约酒店风格，明亮自然光，米棕色家具",
+      "match_score": 5,
+      "quality_score": 8,
+      "risk_flags": [],
+      "suitable": false
+    }
+  },
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI视觉修复验证_20260410_4\\post_3_快去薅额度啊 明天还会重置 ~_cover_3.webp",
+    "analysis": {
+      "summary": "未检测到图片输入，无法进行审核",
+      "ocr_text": "",
+      "style": "",
+      "match_score": 0,
+      "quality_score": 0,
+      "risk_flags": [
+        "无图片输入"
+      ],
+      "suitable": false
+    }
+  },
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI视觉修复验证_20260410_4\\post_4_走走停停_cover_4.webp",
+    "analysis": {
+      "summary": "暗调室内虎皮兰绿植装饰照，展示光线不足的家居场景",
+      "ocr_text": "",
+      "style": "暗调室内场景，虎皮兰绿植，现代家居装饰，暗绿色调，氛围感",
+      "match_score": 9,
+      "quality_score": 5,
+      "risk_flags": [],
+      "suitable": true
+    }
+  },
+  {
+    "path": "F:\\AI\\小红书\\data\\OpenAI视觉修复验证_20260410_4\\post_5_有人遇到过这种情况吗_cover_5.webp",
+    "analysis": {
+      "summary": "无法审核，未检测到上传的图片",
+      "ocr_text": "",
+      "style": "未检测到图片",
+      "match_score": 0,
+      "quality_score": 0,
+      "risk_flags": [
+        "未提供图片"
+      ],
+      "suitable": false
+    }
+  }
+]

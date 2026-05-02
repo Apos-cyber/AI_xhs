@@ -1,4 +1,7 @@
-"""使用 MiniMax AI 根据图片内容生成匹配的文案"""
+"""LEGACY: 旧 MiniMax 图片改写脚本，已不再维护。
+
+请改用新的 OpenAI 主链，不要继续依赖这个脚本。
+"""
 import json
 import sys
 import os

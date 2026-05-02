@@ -57,6 +57,23 @@ def build_parser() -> argparse.ArgumentParser:
 
     # worker - 启动 worker
     worker_parser = subparsers.add_parser("worker", help="启动后台 worker")
+    worker_parser.add_argument(
+        "--once",
+        action="store_true",
+        help="仅执行一轮任务轮询后退出",
+    )
+    worker_parser.add_argument(
+        "--max-cycles",
+        type=int,
+        default=None,
+        help="最多执行多少轮轮询后退出",
+    )
+    worker_parser.add_argument(
+        "--sleep-seconds",
+        type=int,
+        default=30,
+        help="每轮轮询之间的睡眠秒数（默认30）",
+    )
 
     return parser
 
@@ -65,6 +82,7 @@ def execute_command(command: str, args) -> int:
     """执行命令"""
     from bot.models import Status
     from bot.db import TaskDB
+    from bot.review_utils import load_review_report, load_style_check
 
     db = TaskDB()
 
@@ -114,9 +132,16 @@ def execute_command(command: str, args) -> int:
         print(f"待审核 ({len(review_tasks)} 个)")
         print(f"{'='*60}")
         for task in review_tasks:
+            review_report = load_review_report(task.topic)
+            risk_count = sum(
+                1
+                for item in review_report
+                if item.get("analysis", {}).get("risk_flags")
+            )
             print(f"  [{task.id}] {task.topic}")
             print(f"       标题: {(task.generated_title or '（无）')[:40]}")
             print(f"       配图: {len(task.images or [])} 张")
+            print(f"       风险图: {risk_count} 张")
             print()
         print(f"{'='*60}\n")
         return 0
@@ -128,6 +153,10 @@ def execute_command(command: str, args) -> int:
             return 1
         if task.status != Status.REVIEW:
             print(f"❌ 任务 {args.task_id} 状态是 {task.status.value}，不是 REVIEW")
+            return 1
+        validation_error = _validate_task_before_approve(task)
+        if validation_error:
+            print(f"❌ 无法通过审核: {validation_error}")
             return 1
         db.update_status(args.task_id, Status.APPROVED)
         print(f"✅ 任务 {args.task_id} 已通过审核，等待发布")
@@ -178,6 +207,12 @@ def execute_command(command: str, args) -> int:
         new_title = new_title.strip()
         new_content = new_content.strip()
 
+        style_error = _validate_manual_edit(task.topic, new_title, new_content)
+        if style_error:
+            os.unlink(temp_path)
+            print(f"❌ 文案未通过校验: {style_error}")
+            return 1
+
         db.save_draft(args.task_id, new_title, new_content,
                      images=task.images, refs=task.source_refs)
         db.update_status(args.task_id, Status.APPROVED)
@@ -207,6 +242,8 @@ def execute_command(command: str, args) -> int:
 
 def _print_task_detail(task):
     """打印任务详情"""
+    from bot.review_utils import load_review_report, load_style_check
+
     print(f"\n{'='*60}")
     print(f"任务详情 [ID: {task.id}]")
     print(f"{'='*60}")
@@ -222,6 +259,60 @@ def _print_task_detail(task):
     print(f"\n参考来源 ({len(task.source_refs or [])}):")
     for ref in (task.source_refs or []):
         print(f"  - {ref}")
+    style_check = load_style_check(task.topic)
+    if style_check:
+        print(f"\n文案校验: {'通过' if style_check.get('passed') else '未通过'}")
+        for issue in style_check.get("issues", []):
+            print(f"  - {issue}")
+    review_report = load_review_report(task.topic)
+    if review_report:
+        print(f"\n图片审核摘要:")
+        for item in review_report:
+            analysis = item.get("analysis", {})
+            path = item.get("path", "")
+            summary = analysis.get("summary", "无总结")
+            quality = analysis.get("quality_score", 0)
+            risks = analysis.get("risk_flags", [])
+            print(f"  - {Path(path).name}: {summary} | 质量 {quality}/10 | 风险 {','.join(risks) if risks else '无'}")
     if task.error_msg:
         print(f"\n错误: {task.error_msg}")
     print(f"{'='*60}\n")
+
+
+def _validate_manual_edit(topic: str, title: str, content: str) -> str:
+    from bot.generator import Generator
+
+    generator = Generator(config={})
+    issues = generator.validate_post(
+        {
+            "title": title,
+            "content": content,
+            "tags": ["#人工编辑", "#待补充", "#审核"],
+            "image_prompts": ["人工编辑后待复核", "人工编辑后待复核", "人工编辑后待复核"],
+        }
+    )
+    if issues:
+        return "；".join(issues)
+    return ""
+
+
+def _validate_task_before_approve(task) -> str:
+    from bot.review_utils import load_review_report
+
+    if not (task.generated_title or "").strip():
+        return "标题为空"
+    if not (task.generated_content or "").strip():
+        return "正文为空"
+    if not (task.images or []):
+        return "至少需要 1 张配图"
+    review_report = load_review_report(task.topic)
+    if not review_report:
+        return ""
+    risky = []
+    for item in review_report:
+        analysis = item.get("analysis", {})
+        if analysis.get("risk_flags") or not analysis.get("suitable", True):
+            risky.append(Path(item.get("path", "")).name or "未知图片")
+    if risky:
+        return f"图片审核未通过: {', '.join(risky)}"
+    return ""

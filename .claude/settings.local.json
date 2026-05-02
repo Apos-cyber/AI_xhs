@@ -90,7 +90,17 @@
       "Bash(ls -la crawl_data/social_research*.json)",
       "WebFetch(domain:github.com)",
       "Bash(gh repo:*)",
-      "Bash(PYTHONPATH=\"F:/AI/小红书\" python -m pytest tests/bot/test_models.py -v)"
+      "Bash(PYTHONPATH=\"F:/AI/小红书\" python -m pytest tests/bot/test_models.py -v)",
+      "Bash(rm -f xhs_storage_state.json)",
+      "Bash(ls -la xhs*.json)",
+      "WebFetch(domain:www.chinaz.com)",
+      "Bash(find \"F:/AI/小红书/bot\" -name \"*.pyc\" -delete)",
+      "Bash(find \"F:/AI/小红书/bot\" -name \"__pycache__\" -type d -exec rm -rf {} +)",
+      "Bash(taskkill /F /IM python.exe)",
+      "Bash(tasklist /FI 'IMAGENAME eq python.exe')",
+      "Bash(rm -rf \"$APPDATA/../Local/xhs_chrome\")",
+      "Bash(rm -rf ~/.config/xhs_chrome)",
+      "Bash(findstr /n \"ERROR\\\\|FAILED\\\\|CRAWLING\")"
     ]
   }
 }

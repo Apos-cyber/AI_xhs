@@ -105,10 +105,10 @@ def test_db_get_pending():
         db.update_status(id2, Status.FAILED)
         db.update_status(id3, Status.REVIEW)
         pending = db.get_pending()
-        assert len(pending) == 2
+        assert len(pending) == 1
         pending_ids = [t.id for t in pending]
         assert id1 in pending_ids
-        assert id2 in pending_ids
+        assert id2 not in pending_ids
         assert id3 not in pending_ids
     finally:
         import gc
